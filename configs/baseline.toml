@@ -1,0 +1,26 @@
+# Baseline run. Every parameter that affects the result is here, including
+# the random seed, so this file plus a git commit fully defines the result.
+
+name = "baseline"
+
+[grid]
+length = 1.0      # m
+n = 101           # nodes, including both boundaries
+
+[physics]
+diffusivity = 0.1 # m^2/s
+u_left = 1.0      # fixed value at x = 0 (e.g. hot core side)
+u_right = 0.0     # fixed value at x = L (e.g. cold edge)
+
+[initial]
+amplitude = 1.0
+noise_amplitude = 0.05
+seed = 12345
+
+[time]
+t_end = 0.5       # s
+dt = 1.0e-3       # s
+theta = 0.5       # Crank-Nicolson
+
+[sweep]
+diffusivities = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0]
