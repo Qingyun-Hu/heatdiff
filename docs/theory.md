@@ -78,7 +78,9 @@ $$
 | 1/2 | Crank-Nicolson | $O(\Delta t^2)$ | unconditional |
 | 1 | implicit Euler | $O(\Delta t)$ | unconditional, no new extrema |
 
-The left-hand matrix is tridiagonal, so each step is an $O(N)$ banded solve.
+The left-hand matrix is tridiagonal and constant in time, so it is factorised
+once (LAPACK `gttrf`) and each step costs one $O(N)$ back-substitution
+(`gttrs`).
 
 **Stability.** A von Neumann analysis gives the amplification factor of
 Fourier mode $\xi$:
