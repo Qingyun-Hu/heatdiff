@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.linalg import solve_banded
+from scipy.linalg.lapack import dgttrf, dgttrs
 
 from heatdiff.grid import Grid1D
 
@@ -131,20 +131,24 @@ def solve(
     u[0], u[-1] = problem.u_left, problem.u_right
     m = n - 2  # number of unknowns
 
-    # Left-hand matrix (I - theta r A) in LAPACK banded storage, built once.
-    lhs = np.zeros((3, m))
-    lhs[0, 1:] = -theta * r  # super-diagonal
-    lhs[1, :] = 1.0 + 2.0 * theta * r  # diagonal
-    lhs[2, :-1] = -theta * r  # sub-diagonal
+    # The left-hand matrix (I - theta r A) is tridiagonal and the same at
+    # every step, so LU-factorise it once (LAPACK gttrf) and only
+    # back-substitute (gttrs, O(m)) inside the loop.
+    if theta > 0.0:
+        off_diagonal = np.full(m - 1, -theta * r)
+        diagonal = np.full(m, 1.0 + 2.0 * theta * r)
+        *lu, info = dgttrf(off_diagonal, diagonal, off_diagonal)
+        if info != 0:  # cannot happen for this diagonally dominant matrix
+            raise np.linalg.LinAlgError(f"tridiagonal factorisation failed (info={info})")
 
     for _ in range(n_steps):
         rhs = u[1:-1] + (1.0 - theta) * r * laplacian(u)
+        if theta == 0.0:
+            u[1:-1] = rhs
+            continue
         # The implicit part theta * r * A u_new also couples to the (known)
         # boundary nodes; move those terms to the right-hand side.
         rhs[0] += theta * r * problem.u_left
         rhs[-1] += theta * r * problem.u_right
-        if theta == 0.0:
-            u[1:-1] = rhs
-        else:
-            u[1:-1] = solve_banded((1, 1), lhs, rhs, check_finite=False)
+        u[1:-1], _ = dgttrs(*lu, rhs)
     return u
